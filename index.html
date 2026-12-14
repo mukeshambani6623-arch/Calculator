@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>कैलकुलेटर</title>
+<meta name="claude:search" content="A phone-style calculator with digits 0 to 9, plus, minus, multiply, divide, decimal point, percent, clear and backspace, plus GST and EMI calculators in Hindi, calculation history and colour themes.">
+<style>
+:root{color-scheme:light;--bg:#e7ecef;--ink:#17212b;--key:#fff;--fn:#c5d0d8;--op:#0b6e75}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101418;--ink:#f1f5f7;--key:#232b32;--fn:#3b4751;--op:#0f858d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101418;--ink:#f1f5f7;--key:#232b32;--fn:#3b4751;--op:#0f858d}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:24rem;height:100%;margin:auto;padding:1rem;display:flex;flex-direction:column;justify-content:flex-end}
+#exp{text-align:right;min-height:1.5em;opacity:.7;font-size:1.1rem;overflow-wrap:anywhere}
+#out{text-align:right;font-size:3rem;margin:.25rem 0 1rem;overflow-wrap:anywhere}
+#pad{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+button{font:inherit;font-size:1.6rem;border:0;border-radius:2rem;height:4.2rem;background:var(--key);color:var(--ink);touch-action:manipulation}
+button:active{filter:brightness(.85)}
+main{justify-content:flex-start;overflow-y:auto}
+nav{display:flex;gap:.4rem;margin-bottom:.75rem}
+nav button{flex:1;font-size:1rem;height:2.6rem}
+nav button[aria-pressed=true]{background:var(--op);color:#fff}
+#calc{margin-top:auto}
+#pad button{height:3.8rem}
+section label{display:block;margin:.6rem 0 .2rem}
+section input{width:100%;font:inherit;font-size:1.2rem;padding:.7rem;border-radius:.7rem;border:1px solid var(--fn);background:var(--key);color:var(--ink)}
+.row{display:flex;gap:.5rem;margin-top:1rem}
+.row button{flex:1;font-size:1.1rem;height:3.2rem}
+.res{white-space:pre-line;font-size:1.3rem;line-height:1.8}
+#hist div{padding:.6rem 0;border-bottom:1px solid var(--fn);text-align:right;overflow-wrap:anywhere}
+#themes{display:flex;justify-content:center;gap:1rem;padding-top:.75rem}
+#themes button{width:2rem;height:2rem;flex:none}
+.fn{background:var(--fn)}
+.op{background:var(--op);color:#fff}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b6e75">
+</head>
+<body>
+<main>
+<nav id="tabs"></nav>
+<section id="calc">
+<div id="exp"></div>
+<div id="out" role="status">0</div>
+<div id="pad"></div>
+</section>
+<section id="gst" hidden>
+<label for="ga">रकम (₹)</label><input id="ga" type="number" inputmode="decimal">
+<label for="gr">GST दर (%)</label><input id="gr" type="number" inputmode="decimal" value="18">
+<div class="row"><button class="op" id="gadd">GST जोड़ें</button><button class="fn" id="grem">GST निकालें</button></div>
+<p class="res" id="gres" role="status"></p>
+</section>
+<section id="emi" hidden>
+<label for="ep">लोन की रकम (₹)</label><input id="ep" type="number" inputmode="decimal">
+<label for="er">सालाना ब्याज (%)</label><input id="er" type="number" inputmode="decimal">
+<label for="em">कितने महीने</label><input id="em" type="number" inputmode="numeric">
+<div class="row"><button class="op" id="ego">EMI निकालें</button></div>
+<p class="res" id="eres" role="status"></p>
+</section>
+<section id="histbox" hidden>
+<div id="hist"></div>
+<div class="row"><button class="fn" id="clear">हिस्ट्री मिटाएँ</button></div>
+</section>
+<div id="themes"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let t=['0'],done=false;
+const isOp=x=>'+−×÷'.includes(x)&&x.length===1;
+function calc(a){
+  const v=[],o=[];
+  for(let i=0;i<a.length;i++){
+    if(isOp(a[i])){o.push(a[i]);continue}
+    let s=a[i],n=parseFloat(s);
+    if(s.endsWith('%')){
+      const last=o[o.length-1];
+      n=n/100;
+      if(last==='+'||last==='−')n*=calc(a.slice(0,i-1));
+    }
+    v.push(n);
+  }
+  const sv=[v[0]],so=[];
+  o.forEach((op,i)=>{
+    const n=v[i+1];if(n===undefined)return;
+    if(op==='×')sv.push(sv.pop()*n);
+    else if(op==='÷')sv.push(sv.pop()/n);
+    else{so.push(op);sv.push(n)}
+  });
+  return so.reduce((r,op,i)=>op==='+'?r+sv[i+1]:r-sv[i+1],sv[0]);
+}
+const fmt=n=>Number.isFinite(n)?String(Number(n.toPrecision(12))):'भाग नहीं हो सकता';
+function press(k){
+  let l=t[t.length-1];
+  if(k==='AC'){t=['0'];done=false;$('exp').textContent=''}
+  else if(k==='='){
+    if(isOp(l))t.pop();
+    const r=fmt(calc(t));
+    $('exp').textContent=t.join(' ')+' =';
+    t=[Number.isFinite(Number(r))?r:'0'];done=true;
+    $('out').textContent=r;addHist($('exp').textContent+' '+r);return;
+  }
+  else if(k==='⌫'){
+    if(done){t=['0'];done=false}
+    else{l=l.slice(0,-1);if(l==='-')l='';if(l)t[t.length-1]=l;else{t.pop();if(!t.length)t=['0']}}
+  }
+  else if(isOp(k)){done=false;if(isOp(l))t[t.length-1]=k;else t.push(k)}
+  else if(k==='%'){done=false;if(!isOp(l)&&!l.endsWith('%'))t[t.length-1]=l+'%'}
+  else{
+    if(done){t=['0'];done=false;l='0';$('exp').textContent=''}
+    if(l.endsWith('%'))return;
+    if(isOp(l))t.push(k==='.'?'0.':k);
+    else if(k==='.'){if(!l.includes('.'))t[t.length-1]=l+'.'}
+    else if(l.length<15)t[t.length-1]=l==='0'?k:l+k;
+  }
+  $('out').textContent=t.join(' ');
+}
+['AC','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].forEach(k=>{
+  const b=document.createElement('button');
+  b.textContent=k;b.onclick=()=>press(k);
+  if('÷×−+='.includes(k))b.className='op';
+  else if(['AC','⌫','%'].includes(k))b.className='fn';
+  if(k==='0')b.style.gridColumn='span 2';
+  if(k==='⌫')b.setAttribute('aria-label','एक अंक मिटाएँ');
+  $('pad').append(b);
+});
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let hist=load('calcHist',[]);
+function drawHist(){
+  $('hist').textContent=hist.length?'':'अभी कोई हिसाब नहीं।';
+  hist.forEach(h=>{const d=document.createElement('div');d.textContent=h;$('hist').append(d)});
+}
+function addHist(h){hist.unshift(h);hist=hist.slice(0,30);save('calcHist',hist);drawHist()}
+$('clear').onclick=()=>{hist=[];save('calcHist',hist);drawHist()};
+const rs=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+function gst(add){
+  const a=Number($('ga').value),r=Number($('gr').value);
+  if(!(a>0)||!(r>=0)){$('gres').textContent='सही रकम और दर भरें।';return}
+  const base=add?a:a*100/(100+r),total=add?a*(1+r/100):a;
+  $('gres').textContent='असली रकम: '+rs(base)+'\nGST: '+rs(total-base)+'\nकुल: '+rs(total);
+  addHist('GST '+r+'% : '+rs(base)+' + '+rs(total-base)+' = '+rs(total));
+}
+$('gadd').onclick=()=>gst(true);$('grem').onclick=()=>gst(false);
+$('ego').onclick=()=>{
+  const p=Number($('ep').value),y=$('er').value,n=Number($('em').value),i=Number(y)/1200;
+  if(!(p>0)||y===''||!(i>=0)||!(n>=1)||!Number.isInteger(n)){$('eres').textContent='तीनों खाने सही भरें।';return}
+  const e=i?p*i*(1+i)**n/((1+i)**n-1):p/n;
+  $('eres').textContent='महीने की EMI: '+rs(e)+'\nकुल ब्याज: '+rs(e*n-p)+'\nकुल भुगतान: '+rs(e*n);
+  addHist('EMI '+rs(p)+', '+y+'%, '+n+' महीने = '+rs(e));
+};
+const pages=[['calc','हिसाब'],['gst','GST'],['emi','EMI'],['histbox','हिस्ट्री']];
+pages.forEach(([id,name],i)=>{
+  const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===0);
+  b.onclick=()=>{pages.forEach(([p])=>$(p).hidden=p!==id);[...$('tabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};
+  $('tabs').append(b);
+});
+const theme=c=>{document.documentElement.style.setProperty('--op',c);save('calcTheme',c)};
+[['#0b6e75','हरा-नीला'],['#1d4ed8','नीला'],['#7b3fc4','बैंगनी'],['#c2410c','नारंगी']].forEach(([c,n])=>{
+  const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',n+' थीम');b.onclick=()=>theme(c);$('themes').append(b);
+});
+theme(load('calcTheme','#0b6e75'));
+drawHist();
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body>
+</html>
